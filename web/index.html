@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RunwayPulse — Offline Monte Carlo Startup Runway &amp; Burn Stress-Tester</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,700;1,6..72,500&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ft-shell">
+    <div class="ft-masthead">
+      <span>RYZE HACKS 2026 ($2,720) · FOUNDER FINANCE EDITION</span>
+      <span>JAVA 17 SEEDED MONTE CARLO · 5,000 PATHS · 100% OFFLINE</span>
+    </div>
+
+    <header class="ft-header">
+      <div>
+        <h1>RunwayPulse</h1>
+        <p class="deck">
+          Offline cash-flow and hiring stress-tester for founders—replacing brittle single-line spreadsheets with P10/P50/P90 survival fan charts under real churn and hiring shocks.
+        </p>
+      </div>
+      <div class="ft-kpis">
+        <div class="fk">
+          <span class="fkl">P10 Downside</span>
+          <strong class="fkv claret" id="k-p10">—</strong>
+        </div>
+        <div class="fk">
+          <span class="fkl">P50 Median</span>
+          <strong class="fkv teal" id="k-p50">—</strong>
+        </div>
+        <div class="fk">
+          <span class="fkl">18-Mo Survival</span>
+          <strong class="fkv" id="k-surv">—</strong>
+        </div>
+      </div>
+    </header>
+
+    <section class="ft-controls" id="stress-panel">
+      <div class="preset-bar">
+        <span class="plbl">Stress Presets:</span>
+        <button class="fbtn active" id="p-base">Lean Seed Baseline</button>
+        <button class="fbtn" id="p-hire">Aggressive Hiring (+4 Engineers)</button>
+        <button class="fbtn fbtn-warn" id="p-churn">Churn Shock (11% MoM)</button>
+      </div>
+      <div class="sliders">
+        <label>Cash on Hand: <strong id="v-cash">$450k</strong><input id="s-cash" type="range" min="150" max="1200" step="25" value="450" /></label>
+        <label>New Hires ($8.5k/mo): <strong id="v-hires">0</strong><input id="s-hires" type="range" min="0" max="8" step="1" value="0" /></label>
+        <label>Monthly Churn: <strong id="v-churn">3.0%</strong><input id="s-churn" type="range" min="1" max="15" step="0.5" value="3" /></label>
+      </div>
+    </section>
+
+    <main class="ft-grid">
+      <section class="ft-sheet" id="fan-panel">
+        <div class="sh-top">
+          <div>
+            <h2>24-Month Cash-Balance Fan Chart (P10 / P50 / P90)</h2>
+            <p class="hint">Teal = P50 median cash · Shaded band = P10–P90 spread · Claret dashed = $0 cash-out floor</p>
+          </div>
+          <span class="verdict-pill" id="verdict-pill">DEFAULT_ALIVE</span>
+        </div>
+        <div class="svg-frame">
+          <svg id="fan-svg" viewBox="0 0 680 310" role="img" aria-label="Monte Carlo cash runway fan chart"></svg>
+        </div>
+      </section>
+
+      <section class="ft-sheet" id="ledger-panel">
+        <div class="sh-top">
+          <div>
+            <h2>Board-Ready Risk Summary</h2>
+            <p class="hint">Deterministic seed (20261210) guarantees identical replay across audits.</p>
+          </div>
+        </div>
+        <div id="summary-cards" class="summary-cards"></div>
+      </section>
+    </main>
+
+    <footer class="ft-footer">
+      <span>Engine: Java 17 Monte Carlo (5,000 paths, 4/4 assertions) + Python FastAPI + SQLite WAL + TypeScript</span>
+      <span>Notice: Financial modeling tool for founders — not licensed investment or accounting advice.</span>
+    </footer>
+  </div>
+  <script type="module" src="dist/main.js"></script>
+</body>
+</html>
