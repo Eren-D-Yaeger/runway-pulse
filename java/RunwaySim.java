@@ -31,6 +31,12 @@ public class RunwaySim {
     public static SimResult simulate(double cashK, double mrrK, double burnK,
                                      double growthPct, double churnPct,
                                      int newHires, double hireCostK, int paths) {
+        if (paths < 1 || !Double.isFinite(cashK) || cashK < 0.0 || !Double.isFinite(mrrK) || mrrK < 0.0
+                || !Double.isFinite(burnK) || burnK < 0.0 || !Double.isFinite(growthPct)
+                || !Double.isFinite(churnPct) || churnPct < 0.0 || newHires < 0
+                || !Double.isFinite(hireCostK) || hireCostK < 0.0) {
+            throw new IllegalArgumentException("Invalid simulation parameters");
+        }
         SplittableRandom rng = new SplittableRandom(20261210L);
         int horizon = 24;
         double[] runways = new double[paths];
@@ -45,6 +51,10 @@ public class RunwaySim {
             boolean dead = false;
 
             for (int m = 1; m <= horizon; m++) {
+                if (dead) {
+                    cash = 0.0;
+                    continue;
+                }
                 // Box-Muller approximate normal shock using two uniform draws
                 double u1 = Math.max(1e-9, rng.nextDouble());
                 double u2 = rng.nextDouble();
@@ -54,14 +64,15 @@ public class RunwaySim {
                 double effChurn = Math.max(0.005, (churnPct / 100.0) - z * 0.008);
                 mrr = Math.max(0.0, mrr * (1.0 + effGrowth - effChurn));
                 double net = mrr - monthlyBurn;
+                double prevCash = cash;
                 cash += net;
-                if (cash <= 0.0 && !dead) {
-                    rw = m - 1.0 + Math.max(0.0, (cash - net) / Math.max(1e-6, -net));
+                if (cash <= 0.0) {
+                    rw = m - 1.0 + Math.max(0.0, prevCash / Math.max(1e-6, -net));
                     dead = true;
                     cash = 0.0;
                 }
             }
-            if (rw >= 18.0) survived18++;
+            if (rw > 18.0 || (!dead && rw >= 18.0)) survived18++;
             runways[p] = rw;
             endCash[p] = cash;
         }
@@ -105,15 +116,18 @@ public class RunwaySim {
             boolean a2 = hiringShock.p50RunwayMo < base.p50RunwayMo;
             boolean a3 = churnShock.survival18MoPct < base.survival18MoPct;
             boolean a4 = Math.abs(base.p50RunwayMo - repeat.p50RunwayMo) < 1e-9; // deterministic seed
+            boolean a5 = hiringShock.p10RunwayMo < hiringShock.p50RunwayMo && hiringShock.p50RunwayMo < hiringShock.p90RunwayMo;
 
-            if (!(a1 && a2 && a3 && a4)) {
-                throw new AssertionError("RunwaySim assertions failed: " + a1 + a2 + a3 + a4);
+            if (!(a1 && a2 && a3 && a4 && a5)) {
+                throw new AssertionError("RunwaySim assertions failed: " + a1 + a2 + a3 + a4 + a5);
             }
 
-            System.out.println("RUNWAYPULSE_JAVA17_OK 4/4_ASSERTIONS_PASSED");
+            System.out.println("RUNWAYPULSE_JAVA17_OK 5/5_ASSERTIONS_PASSED");
             System.out.printf(Locale.US,
-                "{\"p10_mo\":%.1f,\"p50_mo\":%.1f,\"p90_mo\":%.1f,\"survival_18m_pct\":%.1f,\"verdict\":\"%s\",\"p50_ms\":%.2f,\"p99_ms\":%.2f}%n",
-                base.p10RunwayMo, base.p50RunwayMo, base.p90RunwayMo, base.survival18MoPct, base.verdict, p50Ms, p99Ms
+                "{\"p10_mo\":%.1f,\"p50_mo\":%.1f,\"p90_mo\":%.1f,\"survival_18m_pct\":%.1f,\"stress_p10_mo\":%.1f,\"stress_p50_mo\":%.1f,\"stress_p90_mo\":%.1f,\"stress_survival_18m_pct\":%.1f,\"verdict\":\"%s\",\"p50_ms\":%.2f,\"p99_ms\":%.2f}%n",
+                base.p10RunwayMo, base.p50RunwayMo, base.p90RunwayMo, base.survival18MoPct,
+                hiringShock.p10RunwayMo, hiringShock.p50RunwayMo, hiringShock.p90RunwayMo, hiringShock.survival18MoPct,
+                base.verdict, p50Ms, p99Ms
             );
         }
     }

@@ -9,9 +9,10 @@ import time
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -22,6 +23,15 @@ DB_PATH = ROOT / "data" / "runway_ledger.sqlite3"
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="RunwayPulse Startup Cash-Flow Stress Tester", version="1.0.0")
+
+
+@app.exception_handler(RequestValidationError)
+async def _safe_validation_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    safe_errors = [
+        {"loc": list(e.get("loc", [])), "msg": str(e.get("msg", "")), "type": str(e.get("type", ""))}
+        for e in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": safe_errors})
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -53,13 +63,13 @@ init_db()
 
 
 class SimRequest(BaseModel):
-    cash_k: float = Field(default=450.0, ge=10.0, le=5000.0)
-    mrr_k: float = Field(default=28.0, ge=0.0, le=500.0)
-    burn_k: float = Field(default=52.0, ge=5.0, le=500.0)
-    growth_pct: float = Field(default=8.0, ge=-10.0, le=40.0)
-    churn_pct: float = Field(default=3.0, ge=0.0, le=25.0)
+    cash_k: float = Field(default=450.0, ge=10.0, le=5000.0, allow_inf_nan=False)
+    mrr_k: float = Field(default=28.0, ge=0.0, le=500.0, allow_inf_nan=False)
+    burn_k: float = Field(default=52.0, ge=5.0, le=500.0, allow_inf_nan=False)
+    growth_pct: float = Field(default=8.0, ge=-10.0, le=40.0, allow_inf_nan=False)
+    churn_pct: float = Field(default=3.0, ge=0.0, le=25.0, allow_inf_nan=False)
     new_hires: int = Field(default=0, ge=0, le=12)
-    hire_cost_k: float = Field(default=8.5, ge=2.0, le=25.0)
+    hire_cost_k: float = Field(default=8.5, ge=2.0, le=25.0, allow_inf_nan=False)
 
 
 def run_monte_carlo(req: SimRequest, paths: int = 800) -> dict[str, Any]:
@@ -77,18 +87,22 @@ def run_monte_carlo(req: SimRequest, paths: int = 800) -> dict[str, Any]:
         dead = False
         monthly_cash_paths[0].append(cash)
         for m in range(1, horizon + 1):
+            if dead:
+                monthly_cash_paths[m].append(0.0)
+                continue
             z = rng.gauss(0.0, 1.0)
             eff_g = (req.growth_pct / 100.0) + z * 0.025
             eff_c = max(0.005, (req.churn_pct / 100.0) - z * 0.008)
             mrr = max(0.0, mrr * (1.0 + eff_g - eff_c))
             net = mrr - burn
+            prev_cash = cash
             cash += net
-            if cash <= 0.0 and not dead:
-                rw = (m - 1.0) + max(0.0, (cash - net) / max(1e-6, -net))
+            if cash <= 0.0:
+                rw = (m - 1.0) + max(0.0, prev_cash / max(1e-6, -net))
                 dead = True
                 cash = 0.0
             monthly_cash_paths[m].append(round(cash, 1))
-        if rw >= 18.0:
+        if rw > 18.0 or (not dead and rw >= 18.0):
             survived_18 += 1
         runways.append(rw)
 
